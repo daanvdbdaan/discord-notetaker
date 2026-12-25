@@ -23,7 +23,7 @@ type UserInfo struct {
 
 // VoiceBot manages Discord voice connections
 type VoiceBot struct {
-	// OnNewCall runs after the bot followed its user into a new call
+	// OnNewCall runs after the bot followed its user into a call that nobody listens to
 	OnNewCall func()
 	// OnUnheard runs when that user tags the bot while nobody listens
 	OnUnheard func()
@@ -38,7 +38,6 @@ type VoiceBot struct {
 	lastListen        atomic.Int64                              // When a client last asked for news
 	currentVC         atomic.Pointer[discordgo.VoiceConnection] // For lookups that must not wait for mu
 	sessionID         string                                    // Session of the current call
-	resumed           bool                                      // Whether that session continues an earlier one
 	inbox             Inbox                                     // Messages that mention the bot
 	pausedChannelID   string                                    // Channel the bot was asked to leave while following
 	followSignal      chan struct{}                             // Wakes the follow loop
@@ -174,8 +173,8 @@ func (vb *VoiceBot) JoinChannel(guildID, channelID string) error {
 	vb.simpleSSRCManager.SetChannel(guildID, channelID)
 
 	// Start a new session
-	sessionID, resumed := vb.sessions.StartSession(guildID, channelID)
-	vb.sessionID, vb.resumed = sessionID, resumed
+	sessionID, _ := vb.sessions.StartSession(guildID, channelID)
+	vb.sessionID = sessionID
 	logrus.WithFields(logrus.Fields{
 		"session_id": sessionID,
 		"guild_id":   guildID,

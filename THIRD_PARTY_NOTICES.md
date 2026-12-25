@@ -6,7 +6,7 @@ The program contains these projects:
 
 | Project | License |
 |---|---|
-| [Mihonarium/discordgo](https://github.com/Mihonarium/discordgo), a fork of bwmarrin/discordgo | BSD 3-Clause |
+| [Mihonarium/discordgo](https://github.com/Mihonarium/discordgo), a fork of bwmarrin/discordgo, with one change | BSD 3-Clause |
 | [thomas-vilte/dave-go](https://github.com/thomas-vilte/dave-go) | Apache 2.0 |
 | [thomas-vilte/mls-go](https://github.com/thomas-vilte/mls-go) | MIT |
 | [disgoorg/godave](https://github.com/disgoorg/godave) | Apache 2.0 |

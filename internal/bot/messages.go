@@ -135,6 +135,10 @@ func (vb *VoiceBot) messageCreate(s *discordgo.Session, e *discordgo.MessageCrea
 	}
 }
 
+func (vb *VoiceBot) listening(now time.Time) bool {
+	return now.Sub(time.Unix(0, vb.lastListen.Load())) < listenerGrace
+}
+
 func (vb *VoiceBot) owner() string {
 	vb.mu.Lock()
 	defer vb.mu.Unlock()
@@ -184,8 +188,7 @@ func (vb *VoiceBot) send(m Message, text string) error {
 
 func (vb *VoiceBot) reportUnheard() {
 	now := time.Now()
-	listening := now.Sub(time.Unix(0, vb.lastListen.Load())) < listenerGrace
-	for _, m := range vb.inbox.unheard(now, listening) {
+	for _, m := range vb.inbox.unheard(now, vb.listening(now)) {
 		if vb.OnUnheard != nil && m.UserID == vb.owner() {
 			vb.OnUnheard()
 		}

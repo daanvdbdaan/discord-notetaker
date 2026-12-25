@@ -34,10 +34,11 @@ Set `TRANSCRIBER_TYPE=mock` to try the connection without Whisper.
 | `internal/mcp` | The tools that Claude calls |
 | `skill` | Instructions for Claude |
 | `windows` | Installer |
+| `third_party` | A dependency with one fix |
 
 ## Pull requests
 
-- Run `gofmt -s -w .`, `go vet ./...` and `go test -race ./...`.
+- Run `gofmt -s -w cmd internal pkg`, `go vet ./...` and `go test -race ./...`.
 - Add a test for behaviour you change.
 - Test voice changes in a real call and say so. The automated tests install the package on Windows and let Whisper hear a spoken sentence, but do not connect to Discord.
 - Never commit a token, a `.env` file or a real transcript.

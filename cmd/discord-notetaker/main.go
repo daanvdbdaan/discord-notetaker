@@ -173,7 +173,7 @@ func runBot(ctx context.Context) {
 			mu.Lock()
 			defer mu.Unlock()
 			// A call and a message at the same moment need only one chat
-			if time.Since(last) < 5*time.Minute {
+			if time.Since(last) < time.Minute {
 				return
 			}
 			last = time.Now()

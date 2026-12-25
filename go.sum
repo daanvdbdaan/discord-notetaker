@@ -1,5 +1,3 @@
-github.com/Mihonarium/discordgo v0.26.2-0.20261205003450-6bcc7fd7e458 h1:zcyv5+fCJMs4VIvhHeGWLBbPObxWTu+mYj2tORWQ/FY=
-github.com/Mihonarium/discordgo v0.26.2-0.20261205003450-6bcc7fd7e458/go.mod h1:qFCowZ3+S7Ert0X2GtdsmporNY7OdxzzCOwuDYHYnqU=
 github.com/disgoorg/godave v0.3.0 h1:37F3ZuiMd8/EXeoCtTeE8iP2eT2nWsfEa4/ITwoKfe4=
 github.com/disgoorg/godave v0.3.0/go.mod h1:OreAC3hpabr39bMVA+jwOVDq1EUPXH5A0XUBiZaDI1Y=
 github.com/golang-jwt/jwt/v5 v5.3.1 h1:kYf81DTWFe7t+1VvL7eS+jKFVWaUnK9cB1qbwn63YCY=

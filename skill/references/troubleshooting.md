@@ -16,7 +16,7 @@ Start with `get_bot_status`. The log is `discord-notetaker.log`, next to the pro
 | Text arrives later and later | The computer cannot keep up. Try `ggml-base-q5_1.bin`. The bot works through the backlog |
 | No answer to a tag | The user tagged the role instead of the bot, or the bot lacks Send Messages in that channel |
 | "Claude is not listening right now" | No chat is following the call |
-| No new chat opens | A break of under ten minutes counts as the same call. Otherwise check `NEW_CALL_PROMPT` |
+| No new chat opens | Another chat already follows the call, or `NEW_CALL_PROMPT` is empty |
 
 Models are at https://huggingface.co/ggerganov/whisper.cpp. Put the file in `models` and set `WHISPER_MODEL_PATH`.
 

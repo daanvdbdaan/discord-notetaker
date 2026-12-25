@@ -11,8 +11,8 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// A short absence, a lost connection or a restart continues the same call
-const resumeWindow = 10 * time.Minute
+// A lost connection or a restart continues the same call
+const resumeWindow = 2 * time.Minute
 
 type record struct {
 	Header  *Session    `json:"session,omitempty"`

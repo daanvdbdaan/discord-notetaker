@@ -29,3 +29,5 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )
+
+replace github.com/Mihonarium/discordgo => ./third_party/discordgo

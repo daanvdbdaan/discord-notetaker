@@ -113,9 +113,10 @@ func (vb *VoiceBot) followOnce(unready *int, counting bool) {
 			return
 		}
 		vb.mu.Lock()
-		isNewCall := vb.voiceConn != nil && !vb.resumed
+		joined := vb.voiceConn != nil
 		vb.mu.Unlock()
-		if isNewCall && vb.OnNewCall != nil {
+		// Also after a short break: what counts is whether anyone listens
+		if joined && !vb.listening(time.Now()) && vb.OnNewCall != nil {
 			vb.OnNewCall()
 		}
 	}
