@@ -60,3 +60,7 @@ jobs:
       - name: Install with Windows PowerShell
         shell: powershell
         run: ./scripts/test-windows.ps1 download/discord-notetaker-windows.zip
+      - name: Show the bot's log
+        if: failure()
+        shell: powershell
+        run: Get-Content "$env:TEMP\discord notetaker test\discord-notetaker\discord-notetaker.log" -ErrorAction SilentlyContinue

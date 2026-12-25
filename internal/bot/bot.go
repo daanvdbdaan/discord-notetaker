@@ -181,12 +181,6 @@ func (vb *VoiceBot) JoinChannel(guildID, channelID string) error {
 		"channel_id": channelID,
 	}).Info("Started voice session")
 
-	// Important limitation: Users already speaking need to toggle their mic
-	logrus.WithFields(logrus.Fields{
-		"guild_id":   guildID,
-		"channel_id": channelID,
-	}).Warn("⚠️ Users currently speaking need to toggle mute/unmute once for identification (Discord API limitation)")
-
 	// Start processing voice (pass bot as UserResolver)
 	go vb.audioProcessor.ProcessVoiceReceive(vc, vb.sessions, sessionID, vb)
 
@@ -330,7 +324,7 @@ func (vb *VoiceBot) voiceSpeakingUpdate(vc *discordgo.VoiceConnection, vsu *disc
 		"user_id":  vsu.UserID,
 		"ssrc":     vsu.SSRC,
 		"speaking": vsu.Speaking,
-	}).Info("🎤 VoiceSpeakingUpdate event received - This is the ONLY reliable SSRC mapping source")
+	}).Debug("Speaker announced")
 
 	// Check for overflow before conversion
 	if vsu.SSRC < 0 || vsu.SSRC > int(^uint32(0)) {
@@ -403,7 +397,7 @@ func (vb *VoiceBot) voiceSpeakingUpdate(vc *discordgo.VoiceConnection, vsu *disc
 		"action":         action,
 		"exact_mappings": stats["exact_mappings"],
 		"method":         "deterministic",
-	}).Info(fmt.Sprintf("✅ User %s speaking - SSRC mapped via VoiceSpeakingUpdate (DETERMINISTIC)", action))
+	}).Info("Speaker known")
 }
 
 // GetUserBySSRC returns user information for a given SSRC (implements UserResolver)

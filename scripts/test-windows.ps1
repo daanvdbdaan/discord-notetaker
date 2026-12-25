@@ -52,9 +52,14 @@ function Start-Client {
     $info.RedirectStandardOutput = $true
     [System.Diagnostics.Process]::Start($info)
 }
+function Send-Line($client, $line) {
+    # Windows PowerShell can put a byte order mark before the first line, so write plain bytes
+    $bytes = [Text.Encoding]::ASCII.GetBytes("$line`n")
+    $client.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $client.StandardInput.BaseStream.Flush()
+}
 function Send-Request($client, $line) {
-    $client.StandardInput.WriteLine($line)
-    $client.StandardInput.Flush()
+    Send-Line $client $line
     $answer = $client.StandardOutput.ReadLineAsync()
     if (-not $answer.Wait(30000)) { throw 'No answer from the bot' }
     $answer.Result
@@ -62,8 +67,9 @@ function Send-Request($client, $line) {
 $hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'
 $clients = (Start-Client), (Start-Client)
 foreach ($client in $clients) {
-    if ((Send-Request $client $hello) -notmatch 'discord-notetaker') { throw 'Unexpected answer' }
-    $client.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+    $answer = Send-Request $client $hello
+    if ($answer -notmatch 'discord-notetaker') { throw "Unexpected answer: $answer" }
+    Send-Line $client '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 }
 $clients[0].Kill()
 Start-Sleep -Seconds 1
@@ -71,7 +77,7 @@ $status = Send-Request $clients[1] '{"jsonrpc":"2.0","id":2,"method":"tools/call
 if ($status -notmatch 'In Voice') { throw 'The second client lost the bot when the first one stopped' }
 $bots = @(Get-CimInstance Win32_Process -Filter "Name='discord-notetaker.exe'" | Where-Object CommandLine -like '*-background*')
 if ($bots.Count -ne 1) { throw "Expected one bot, found $($bots.Count)" }
-$clients[1].StandardInput.Close()
+$clients[1].StandardInput.BaseStream.Close()
 Start-Sleep -Seconds 25
 if (Get-Process discord-notetaker -ErrorAction SilentlyContinue) { throw 'The bot kept running without clients' }
 Write-Host 'Everything works.' -ForegroundColor Green
