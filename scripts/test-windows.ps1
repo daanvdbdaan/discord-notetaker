@@ -80,3 +80,5 @@ $clients[1].StandardInput.BaseStream.Close()
 Start-Sleep -Seconds 25
 if (Get-Process discord-notetaker -ErrorAction SilentlyContinue) { throw 'The bot kept running without clients' }
 Write-Host 'Everything works.' -ForegroundColor Green
+# The refused token above left exit code 1 behind
+exit 0
