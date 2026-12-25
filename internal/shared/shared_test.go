@@ -86,7 +86,7 @@ func TestBridge(t *testing.T) {
 	finished := make(chan struct{})
 	go func() { Bridge(near, in, &out); close(finished) }()
 
-	go func() { _, _ = io.WriteString(inWriter, "question\n") }()
+	go func() { _, _ = io.WriteString(inWriter, "\xef\xbb\xbfquestion\n") }()
 	line, err := bufio.NewReader(far).ReadString('\n')
 	require.NoError(t, err)
 	require.Equal(t, "question\n", line)

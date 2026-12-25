@@ -53,7 +53,6 @@ function Start-Client {
     [System.Diagnostics.Process]::Start($info)
 }
 function Send-Line($client, $line) {
-    # Windows PowerShell can put a byte order mark before the first line, so write plain bytes
     $bytes = [Text.Encoding]::ASCII.GetBytes("$line`n")
     $client.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
     $client.StandardInput.BaseStream.Flush()

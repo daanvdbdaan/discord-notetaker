@@ -132,12 +132,23 @@ func (e Endpoint) Serve(ctx context.Context, listener net.Listener, idle time.Du
 	}
 }
 
+// withoutBOM drops the byte order mark that programs on .NET Framework, such as
+// Windows PowerShell, put before the first message
+func withoutBOM(in io.Reader) io.Reader {
+	const bom = "\xef\xbb\xbf"
+	r := bufio.NewReader(in)
+	if start, _ := r.Peek(len(bom)); string(start) == bom {
+		_, _ = r.Discard(len(bom))
+	}
+	return r
+}
+
 // Bridge passes messages between a client and the background process until
 // either side stops.
 func Bridge(conn net.Conn, in io.Reader, out io.Writer) {
 	done := make(chan struct{}, 2)
 	go func() {
-		_, _ = io.Copy(conn, in)
+		_, _ = io.Copy(conn, withoutBOM(in))
 		done <- struct{}{}
 	}()
 	go func() {
