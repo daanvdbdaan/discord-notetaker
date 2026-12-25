@@ -13,4 +13,5 @@ First version, based on [fankserver/discord-voice-mcp](https://github.com/fankse
 - Keeps sentences whole and makes large speech models fast enough for live use
 - Decodes every speaker separately, so voices do not distort each other
 - Opens a Claude chat when a call starts
+- Shares one bot between all copies that Claude Desktop starts, so they do not push each other out of the call
 - Windows package with installer, and a skill for Claude

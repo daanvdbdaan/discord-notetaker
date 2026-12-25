@@ -71,6 +71,8 @@ flowchart LR
   C -->|replies when tagged| D
 ```
 
+Claude Desktop can start the program more than once. All copies share one bot in the background, which leaves Discord 20 seconds after the last one stops.
+
 The bot is an [MCP](https://modelcontextprotocol.io) server written in Go. Claude calls `wait_for_speech` in a loop. The call returns when someone pauses, tags the bot, or hangs up. A cursor makes sure Claude misses and repeats nothing. The [skill](skill/SKILL.md) tells Claude what to do with it.
 
 | Tool | What it does |

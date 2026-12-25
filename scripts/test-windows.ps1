@@ -38,14 +38,40 @@ Write-Host "Heard: $text"
 if ($text -notmatch 'spreadsheet' -or $text -notmatch 'budget') { throw 'Whisper did not understand the test sentence' }
 
 Write-Host 'Program'
-$info = New-Object System.Diagnostics.ProcessStartInfo "$root\discord-notetaker.exe"
-$info.UseShellExecute = $false
-$info.RedirectStandardInput = $true
-$info.RedirectStandardOutput = $true
-$info.RedirectStandardError = $true
-$p = [System.Diagnostics.Process]::Start($info)
-$err = $p.StandardError.ReadToEndAsync()
-if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'The program kept running with a wrong token' }
-if ($err.Result -notmatch 'Whisper transcriber initialized') { Write-Host $err.Result; throw 'The program did not find Whisper' }
-if ($err.Result -notmatch 'Error connecting to Discord') { Write-Host $err.Result; throw 'Expected Discord to refuse the made-up token' }
+$ErrorActionPreference = 'Continue'
+$log = (& "$root\discord-notetaker.exe" -check 2>&1 | ForEach-Object { "$_" }) -join "`n"
+$ErrorActionPreference = 'Stop'
+if ($log -notmatch 'Whisper transcriber initialized') { Write-Host $log; throw 'The program did not find Whisper' }
+if ($log -notmatch 'Error connecting to Discord') { Write-Host $log; throw 'Expected Discord to refuse the made-up token' }
+
+Write-Host 'Two clients share one bot'
+function Start-Client {
+    $info = New-Object System.Diagnostics.ProcessStartInfo "$root\discord-notetaker.exe"
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    [System.Diagnostics.Process]::Start($info)
+}
+function Send-Request($client, $line) {
+    $client.StandardInput.WriteLine($line)
+    $client.StandardInput.Flush()
+    $answer = $client.StandardOutput.ReadLineAsync()
+    if (-not $answer.Wait(30000)) { throw 'No answer from the bot' }
+    $answer.Result
+}
+$hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'
+$clients = (Start-Client), (Start-Client)
+foreach ($client in $clients) {
+    if ((Send-Request $client $hello) -notmatch 'discord-notetaker') { throw 'Unexpected answer' }
+    $client.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+}
+$clients[0].Kill()
+Start-Sleep -Seconds 1
+$status = Send-Request $clients[1] '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_bot_status","arguments":{}}}'
+if ($status -notmatch 'In Voice') { throw 'The second client lost the bot when the first one stopped' }
+$bots = @(Get-CimInstance Win32_Process -Filter "Name='discord-notetaker.exe'" | Where-Object CommandLine -like '*-background*')
+if ($bots.Count -ne 1) { throw "Expected one bot, found $($bots.Count)" }
+$clients[1].StandardInput.Close()
+Start-Sleep -Seconds 25
+if (Get-Process discord-notetaker -ErrorAction SilentlyContinue) { throw 'The bot kept running without clients' }
 Write-Host 'Everything works.' -ForegroundColor Green

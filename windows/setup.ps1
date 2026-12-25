@@ -16,6 +16,9 @@ function Test-Hash($file, $hash) { (Test-Path $file) -and ((Get-FileHash $file -
 function Say($t) { Write-Host ''; Write-Host $t -ForegroundColor Cyan }
 
 try {
+    # A bot that still runs would keep the old settings
+    Get-Process discord-notetaker -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
     foreach ($d in 'bin', 'models', 'exports', 'transcripts') { New-Item -ItemType Directory -Force (Join-Path $root $d) | Out-Null }
@@ -62,21 +65,13 @@ try {
     }
 
     if (-not $SkipTest) {
-        Say '3 of 4. Testing the connection to Discord, 10 seconds'
-        $info = New-Object System.Diagnostics.ProcessStartInfo $exe
-        $info.UseShellExecute = $false
-        $info.RedirectStandardInput = $true
-        $info.RedirectStandardOutput = $true
-        $info.RedirectStandardError = $true
-        $p = [System.Diagnostics.Process]::Start($info)
-        $out = $p.StandardOutput.ReadToEndAsync()
-        $err = $p.StandardError.ReadToEndAsync()
-        Start-Sleep -Seconds 10
-        # The bot stops by itself when its input closes
-        try { $p.StandardInput.Close() } catch { }
-        if (-not $p.WaitForExit(10000)) { $p.Kill(); $p.WaitForExit() }
-        $log = $err.Result
-        if ($log -notmatch 'Connected to Discord') {
+        Say '3 of 4. Testing the connection to Discord'
+        # Windows PowerShell treats stderr of programs as errors, so relax that here
+        $ErrorActionPreference = 'Continue'
+        $log = (& $exe -check 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($code -ne 0) {
             Write-Host $log
             throw 'The bot could not connect. Run this script again and type n to enter the token again.'
         }

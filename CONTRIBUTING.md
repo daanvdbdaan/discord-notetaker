@@ -26,6 +26,7 @@ Set `TRANSCRIBER_TYPE=mock` to try the connection without Whisper.
 | Folder | Contents |
 |---|---|
 | `cmd/discord-notetaker` | Start-up and settings |
+| `internal/shared` | One background bot for all copies of the program |
 | `internal/bot` | Discord connection, following, messages |
 | `internal/audio`, `internal/pipeline` | From voice packets to pieces of speech |
 | `pkg/transcriber` | Whisper |

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/daanvdbdaan/discord-notetaker/internal/bot"
@@ -42,10 +43,13 @@ func NewServer(voiceBot *bot.VoiceBot, sessionManager *session.Manager, userID, 
 	return s
 }
 
-// Start serves MCP over standard input and output until the client disconnects
-func (s *Server) Start(ctx context.Context) error {
-	logrus.Info("Starting MCP server on stdio")
-	return s.mcpServer.Run(ctx, &mcp.StdioTransport{})
+// Serve answers one client until it disconnects
+func (s *Server) Serve(ctx context.Context, conn io.ReadWriteCloser) error {
+	session, err := s.mcpServer.Connect(ctx, &mcp.IOTransport{Reader: conn, Writer: conn}, nil)
+	if err != nil {
+		return err
+	}
+	return session.Wait()
 }
 
 // Inputs of the tools. The jsonschema tags are what Claude reads.

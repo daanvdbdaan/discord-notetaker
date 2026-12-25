@@ -17,5 +17,5 @@ body:
   - type: textarea
     attributes:
       label: Log lines
-      description: From the file with discord-notetaker in its name, in %LOCALAPPDATA%\Claude\logs
+      description: The end of discord-notetaker.log, next to the program
       render: text

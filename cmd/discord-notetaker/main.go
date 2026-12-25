@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/daanvdbdaan/discord-notetaker/internal/bot"
 	"github.com/daanvdbdaan/discord-notetaker/internal/mcp"
 	"github.com/daanvdbdaan/discord-notetaker/internal/session"
+	"github.com/daanvdbdaan/discord-notetaker/internal/shared"
 	"github.com/daanvdbdaan/discord-notetaker/pkg/transcriber"
 	"github.com/joho/godotenv"
 	"github.com/sirupsen/logrus"
@@ -28,7 +30,13 @@ var (
 	UserID          string
 	TranscriberType string
 	WhisperModel    string
+
+	background bool
+	check      bool
 )
+
+// A restart of Claude Desktop is shorter than this, so the call goes on
+const idleTime = 20 * time.Second
 
 // useProgramDir makes an installation next to a .env file self-contained:
 // settings, exports and the bin folder with whisper and ffmpeg are found
@@ -53,6 +61,8 @@ func init() {
 	flag.StringVar(&Token, "token", "", "Discord Bot Token")
 	flag.StringVar(&TranscriberType, "transcriber", "mock", "Transcriber type: whisper, or mock for testing")
 	flag.StringVar(&WhisperModel, "whisper-model", "", "Path to Whisper model file (required for whisper transcriber)")
+	flag.BoolVar(&background, "background", false, "Run the bot itself; clients start this when needed")
+	flag.BoolVar(&check, "check", false, "Test the connection to Discord and stop")
 	flag.Parse()
 
 	// Load from environment
@@ -74,31 +84,56 @@ func init() {
 }
 
 func main() {
-	// Configure logrus
-	logrus.SetFormatter(&logrus.TextFormatter{
-		FullTimestamp: true,
-	})
-
-	// Set log level from environment
-	logLevel := os.Getenv("LOG_LEVEL")
-	switch strings.ToLower(logLevel) {
-	case "debug":
-		logrus.SetLevel(logrus.DebugLevel)
-	case "warn", "warning":
-		logrus.SetLevel(logrus.WarnLevel)
-	case "error":
-		logrus.SetLevel(logrus.ErrorLevel)
-	default:
-		logrus.SetLevel(logrus.InfoLevel)
-	}
-
+	setupLogging()
 	if Token == "" {
 		logrus.Fatal("Discord token is required. Use -token flag or DISCORD_TOKEN env var")
 	}
-
-	// Set up signal handling with context for graceful shutdown
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, os.Interrupt)
 	defer cancel()
+
+	switch {
+	case check:
+		checkConnection()
+	case background:
+		runBot(ctx)
+	default:
+		runClient()
+	}
+}
+
+func setupLogging() {
+	logrus.SetFormatter(&logrus.TextFormatter{FullTimestamp: true})
+	level, err := logrus.ParseLevel(os.Getenv("LOG_LEVEL"))
+	if err != nil {
+		level = logrus.InfoLevel
+	}
+	logrus.SetLevel(level)
+}
+
+// checkConnection is what the installer runs to test the token
+func checkConnection() {
+	trans := newTranscriber()
+	defer func() { _ = trans.Close() }()
+	voiceBot, err := bot.New(Token, session.NewManager(), nil)
+	if err != nil {
+		logrus.WithError(err).Fatal("Error creating bot")
+	}
+	if err := voiceBot.Connect(); err != nil {
+		logrus.WithError(err).Fatal("Error connecting to Discord")
+	}
+	logrus.Info("Connected to Discord")
+	_ = voiceBot.Disconnect()
+}
+
+// runBot is the background process that all clients share
+func runBot(ctx context.Context) {
+	endpoint := shared.NewEndpoint(Token)
+	listener, err := endpoint.Listen()
+	if err != nil {
+		logrus.WithError(err).Info("The bot already runs")
+		return
+	}
+	logrus.WithField("version", version).Info("Bot starts")
 
 	// Create session manager
 	sessionManager := session.NewManager()
@@ -112,42 +147,7 @@ func main() {
 	}
 	logrus.Debug("Session manager created")
 
-	// Create transcriber based on configuration
-	var trans transcriber.Transcriber
-	var err error
-	switch strings.ToLower(TranscriberType) {
-	case "whisper":
-		if WhisperModel == "" {
-			logrus.Fatal("Whisper model path is required when using whisper transcriber")
-		}
-		// Check if GPU support is enabled (default for whisper Docker images)
-		if os.Getenv("WHISPER_USE_GPU") == "true" || os.Getenv("WHISPER_USE_GPU") == "" {
-			// Try GPU transcriber first
-			trans, err = transcriber.NewGPUWhisperTranscriber(WhisperModel)
-			if err != nil {
-				logrus.WithError(err).Warn("Failed to initialize GPU Whisper transcriber, falling back to CPU")
-				trans, err = transcriber.NewWhisperTranscriber(WhisperModel)
-				if err != nil {
-					logrus.WithError(err).Fatal("Failed to initialize CPU Whisper transcriber")
-				}
-				logrus.WithField("model", WhisperModel).Info("Using CPU Whisper transcriber (fallback)")
-			} else {
-				logrus.WithField("model", WhisperModel).Info("Using GPU-accelerated Whisper transcriber")
-			}
-		} else {
-			// Explicitly disabled GPU
-			trans, err = transcriber.NewWhisperTranscriber(WhisperModel)
-			if err != nil {
-				logrus.WithError(err).Fatal("Failed to initialize Whisper transcriber")
-			}
-			logrus.WithField("model", WhisperModel).Info("Using CPU Whisper transcriber (GPU disabled)")
-		}
-	case "mock":
-		fallthrough
-	default:
-		trans = &transcriber.MockTranscriber{}
-		logrus.Info("Using mock transcriber")
-	}
+	trans := newTranscriber()
 	defer func() {
 		if err := trans.Close(); err != nil {
 			logrus.WithError(err).Warn("Failed to close transcriber")
@@ -186,38 +186,80 @@ func main() {
 		voiceBot.SetFollowUser(UserID, true)
 	}
 
-	// Always start MCP server - this is an MCP-first application
 	mcpServer := mcp.NewServer(voiceBot, sessionManager, UserID, version)
-	go func() {
-		if err := mcpServer.Start(ctx); err != nil {
-			logrus.WithError(err).Error("MCP server error")
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go connectToDiscord(ctx, voiceBot)
+
+	endpoint.Serve(ctx, listener, idleTime, func(conn net.Conn) {
+		logrus.Info("Client connected")
+		if err := mcpServer.Serve(ctx, conn); err != nil {
+			logrus.WithError(err).Debug("Client connection ended")
 		}
-		// The client closed the connection, so leave Discord as well
-		cancel()
-	}()
-	logrus.Info("MCP server started")
+		logrus.Info("Client disconnected")
+	})
 
-	// Connect to Discord
-	err = voiceBot.Connect()
-	if err != nil {
-		logrus.WithError(err).Fatal("Error connecting to Discord")
+	logrus.Info("No clients left, leaving Discord")
+	cancel()
+	if err := voiceBot.Disconnect(); err != nil {
+		logrus.WithError(err).Warn("Failed to disconnect voice bot")
 	}
-	defer func() {
-		if err := voiceBot.Disconnect(); err != nil {
-			logrus.WithError(err).Warn("Failed to disconnect voice bot")
+}
+
+// connectToDiscord keeps trying, so a computer that starts without internet
+// still gets its bot
+func connectToDiscord(ctx context.Context, voiceBot *bot.VoiceBot) {
+	for wait := 5 * time.Second; ; wait = min(2*wait, 2*time.Minute) {
+		err := voiceBot.Connect()
+		if err == nil {
+			logrus.Info("Connected to Discord")
+			return
 		}
-	}()
-	logrus.Info("Connected to Discord")
-
-	// Log user configuration if provided
-	if UserID != "" {
-		logrus.WithField("user_id", UserID).Info("Configured to follow user")
+		logrus.WithError(err).WithField("retry_in", wait).Error("Error connecting to Discord")
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
 	}
+}
 
-	// Wait for context cancellation
-	logrus.Info("Bot is running. Press CTRL-C to exit.")
-	<-ctx.Done()
-
-	logrus.Info("Shutting down gracefully...")
-	// Deferred functions will handle cleanup
+func newTranscriber() transcriber.Transcriber {
+	var trans transcriber.Transcriber
+	var err error
+	switch strings.ToLower(TranscriberType) {
+	case "whisper":
+		if WhisperModel == "" {
+			logrus.Fatal("Whisper model path is required when using whisper transcriber")
+		}
+		// Check if GPU support is enabled (default for whisper Docker images)
+		if os.Getenv("WHISPER_USE_GPU") == "true" || os.Getenv("WHISPER_USE_GPU") == "" {
+			// Try GPU transcriber first
+			trans, err = transcriber.NewGPUWhisperTranscriber(WhisperModel)
+			if err != nil {
+				logrus.WithError(err).Warn("Failed to initialize GPU Whisper transcriber, falling back to CPU")
+				trans, err = transcriber.NewWhisperTranscriber(WhisperModel)
+				if err != nil {
+					logrus.WithError(err).Fatal("Failed to initialize CPU Whisper transcriber")
+				}
+				logrus.WithField("model", WhisperModel).Info("Using CPU Whisper transcriber (fallback)")
+			} else {
+				logrus.WithField("model", WhisperModel).Info("Using GPU-accelerated Whisper transcriber")
+			}
+		} else {
+			// Explicitly disabled GPU
+			trans, err = transcriber.NewWhisperTranscriber(WhisperModel)
+			if err != nil {
+				logrus.WithError(err).Fatal("Failed to initialize Whisper transcriber")
+			}
+			logrus.WithField("model", WhisperModel).Info("Using CPU Whisper transcriber (GPU disabled)")
+		}
+	case "mock":
+		fallthrough
+	default:
+		trans = &transcriber.MockTranscriber{}
+		logrus.Info("Using mock transcriber")
+	}
+	return trans
 }

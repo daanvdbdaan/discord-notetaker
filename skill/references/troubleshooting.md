@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with `get_bot_status`. Logs are in `%LOCALAPPDATA%\Claude\logs`, in a file with `discord-notetaker` in its name. Remove tokens and private conversation before you share them.
+Start with `get_bot_status`. The log is `discord-notetaker.log`, next to the program. It holds names and times, not what people say.
 
 | What you see | Cause and fix |
 |---|---|
