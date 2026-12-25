@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title id="t">Discord Notetaker</title>
+  <desc id="d">A voice wave turns into a transcript, a finished task and meeting notes</desc>
+  <rect width="1200" height="400" rx="24" fill="#16213a"/>
+  <text x="70" y="150" font-size="62" font-weight="700" fill="#ffffff">Discord Notetaker</text>
+  <text x="72" y="204" font-size="27" fill="#b9c6e4">Talk in your call. Claude listens,</text>
+  <text x="72" y="240" font-size="27" fill="#b9c6e4">does the work and writes the notes.</text>
+  <g stroke="#ffb454" stroke-width="10" stroke-linecap="round">
+    <path d="M80 312v16M106 296v48M132 306v28M158 280v80M184 298v44M210 288v64M236 310v20M262 294v52M288 308v24"/>
+  </g>
+  <g font-size="21">
+    <rect x="690" y="62" width="440" height="76" rx="14" fill="#24345c"/>
+    <text x="714" y="93" fill="#8fa3d1" font-size="16">14:02:11  Alice</text>
+    <text x="714" y="121" fill="#ffffff">Claude, make a budget for the trip</text>
+    <rect x="690" y="162" width="440" height="76" rx="14" fill="#1f4a45"/>
+    <circle cx="726" cy="200" r="15" fill="#5fd3a8"/>
+    <path d="M719 200l5 6 10-12" stroke="#16213a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="756" y="207" fill="#ffffff">trip-budget.xlsx is ready</text>
+    <rect x="690" y="262" width="440" height="76" rx="14" fill="#24345c"/>
+    <text x="714" y="293" fill="#ffb454" font-size="16">Meeting notes</text>
+    <text x="714" y="321" fill="#ffffff">3 decisions, 5 action items</text>
+  </g>
+</svg>

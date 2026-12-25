@@ -1,0 +1,21 @@
+name: Something does not work
+description: The bot does not join, hears nothing, or Claude does not respond
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never post your bot token or your `.env` file. Remove private conversation from logs.
+  - type: textarea
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Steps to reproduce }
+  - type: input
+    attributes: { label: Version, placeholder: v0.1.0 }
+  - type: input
+    attributes: { label: Windows version and processor }
+  - type: textarea
+    attributes:
+      label: Log lines
+      description: From the file with discord-notetaker in its name, in %LOCALAPPDATA%\Claude\logs
+      render: text

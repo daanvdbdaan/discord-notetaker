@@ -1,0 +1,37 @@
+diff --git a/examples/cli/cli.cpp b/examples/cli/cli.cpp
+index b015319..8ce2966 100644
+--- a/examples/cli/cli.cpp
++++ b/examples/cli/cli.cpp
+@@ -4,6 +4,7 @@
+ #include "whisper.h"
+ #include "grammar-parser.h"
+ 
++#include <iostream>
+ #include <cmath>
+ #include <algorithm>
+ #include <fstream>
+@@ -1153,7 +1154,7 @@ int main(int argc, char ** argv) {
+ 
+                     used_stdout = true;
+ #ifdef _WIN32
+-                    fout = std::ofstream{"CON"};
++                    static_cast<std::ios &>(fout).rdbuf(std::cout.rdbuf()); // CON bypasses pipes
+ #else
+                     fout = std::ofstream{"/dev/stdout"};
+ #endif
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 7c274c0..a629b34 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -2575,6 +2575,11 @@ static bool ggml_thread_apply_priority(int32_t prio) {
+         // Newer Windows 11 versions aggressively park (offline) CPU cores and often place
+         // all our threads onto the first 4 cores which results in terrible performance with
+         // n_threads > 4
++        #if defined(__MINGW32__) && !defined(THREAD_POWER_THROTTLING_CURRENT_VERSION)
++        #define THREAD_POWER_THROTTLING_CURRENT_VERSION 1
++        #define THREAD_POWER_THROTTLING_EXECUTION_SPEED 0x1
++        typedef struct { ULONG Version; ULONG ControlMask; ULONG StateMask; } THREAD_POWER_THROTTLING_STATE;
++        #endif
+         #if _WIN32_WINNT >= 0x0602
+         THREAD_POWER_THROTTLING_STATE t;
+         ZeroMemory(&t, sizeof(t));

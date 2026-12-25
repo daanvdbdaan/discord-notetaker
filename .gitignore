@@ -1,0 +1,16 @@
+# Secrets and personal data. Never commit these.
+.env
+.env.*
+!.env.example
+transcripts/
+exports/
+installed.txt
+
+# Builds and downloads
+dist/
+models/
+*.exe
+*.bin
+*.skill
+*.test
+*.log

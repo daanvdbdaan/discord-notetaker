@@ -1,0 +1,46 @@
+# Contributing
+
+Bug reports, language reports and pull requests are welcome. For a large change, open an issue first so we can agree on the direction.
+
+## Build and test
+
+You need Go 1.26 and a C compiler.
+
+```bash
+go test ./...
+go build ./cmd/discord-notetaker
+```
+
+To build the Windows package and the skill, use Linux or WSL with `cmake`, `zip`, `python3` and `mingw-w64`:
+
+```bash
+scripts/package-windows.sh   # writes to dist/
+```
+
+On Mac and Linux the bot should run from source if `whisper` (whisper.cpp's `whisper-cli` under that name) and `ffmpeg` are on your PATH. Nobody has tested this yet. Copy `.env.example` to `.env` next to the program.
+
+Set `TRANSCRIBER_TYPE=mock` to try the connection without Whisper.
+
+## Where things are
+
+| Folder | Contents |
+|---|---|
+| `cmd/discord-notetaker` | Start-up and settings |
+| `internal/bot` | Discord connection, following, messages |
+| `internal/audio`, `internal/pipeline` | From voice packets to pieces of speech |
+| `pkg/transcriber` | Whisper |
+| `internal/session` | Transcripts, in memory and on disk |
+| `internal/mcp` | The tools that Claude calls |
+| `skill` | Instructions for Claude |
+| `windows` | Installer |
+
+## Pull requests
+
+- Run `gofmt -s -w .`, `go vet ./...` and `go test -race ./...`.
+- Add a test for behaviour you change.
+- Test voice changes in a real call and say so. The automated tests do not connect to Discord.
+- Never commit a token, a `.env` file or a real transcript.
+
+## Release
+
+Push a tag such as `v0.1.0`. GitHub Actions builds the package and publishes the release.
