@@ -7,9 +7,10 @@ First version, based on [fankserver/discord-voice-mcp](https://github.com/fankse
 - Supports Discord's mandatory end-to-end voice encryption (DAVE)
 - Follows you in and out of voice channels, and reconnects
 - Live listening through `wait_for_speech`, with the owner's voice marked
-- Answers messages that tag the bot
+- Answers messages that tag the bot, and says so when Claude is not listening
 - Saves every sentence to disk while the call runs
 - Transcribes the end of a sentence without waiting for the speaker to continue
+- Keeps sentences whole and makes large speech models fast enough for live use
 - Decodes every speaker separately, so voices do not distort each other
 - Opens a Claude chat when a call starts
 - Windows package with installer, and a skill for Claude

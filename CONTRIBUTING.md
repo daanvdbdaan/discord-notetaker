@@ -43,4 +43,4 @@ Set `TRANSCRIBER_TYPE=mock` to try the connection without Whisper.
 
 ## Release
 
-Update `CHANGELOG.md`, then push a tag such as `v0.1.0`. GitHub Actions tests and builds the package, installs it on Windows and publishes it only if everything passes.
+Update `CHANGELOG.md`, then publish a release on GitHub with a new tag such as `v0.1.0`, or push that tag. GitHub Actions tests and builds the package, installs it on Windows and adds the files to the release only if everything passes.

@@ -206,7 +206,8 @@ func (wt *GPUWhisperTranscriber) TranscribeWithContext(audio []byte, opts Transc
 		"-t", wt.threads,
 		"-bs", wt.beamSize,
 		"--no-timestamps",
-		"-otxt",
+		"-ac", audioContext(len(finalAudio)),
+		"-of", os.DevNull,
 	}
 
 	// Add context from previous transcript as initial prompt

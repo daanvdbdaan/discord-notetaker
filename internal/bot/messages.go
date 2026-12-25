@@ -16,7 +16,9 @@ const (
 	// A message whose answer never came is offered once more after this time
 	redeliverAfter = 5 * time.Minute
 	maxDeliveries  = 2
-	// How long a message may wait before the sender hears that nobody listens
+	// Claude calls wait_for_speech in a loop, but may be busy with a task in between
+	listenerGrace = 60 * time.Second
+	// How long a message may wait when Claude was listening a moment ago
 	unheardAfter = 90 * time.Second
 )
 
@@ -95,12 +97,12 @@ func (in *Inbox) markAnswered(id string) {
 	}
 }
 
-func (in *Inbox) unheard(now time.Time) []Message {
+func (in *Inbox) unheard(now time.Time, listening bool) []Message {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	var out []Message
 	for _, m := range in.messages {
-		if m.deliveries == 0 && !m.toldUnheard && now.Sub(m.Time) > unheardAfter {
+		if m.deliveries == 0 && !m.toldUnheard && (!listening || now.Sub(m.Time) > unheardAfter) {
 			m.toldUnheard = true
 			out = append(out, *m)
 		}
@@ -133,8 +135,16 @@ func (vb *VoiceBot) messageCreate(s *discordgo.Session, e *discordgo.MessageCrea
 	}
 }
 
-// TakeMessages returns the messages that still need an answer
+func (vb *VoiceBot) owner() string {
+	vb.mu.Lock()
+	defer vb.mu.Unlock()
+	return vb.followUserID
+}
+
+// TakeMessages returns the messages that still need an answer. Whoever calls
+// this is listening.
 func (vb *VoiceBot) TakeMessages() []Message {
+	vb.lastListen.Store(time.Now().UnixNano())
 	return vb.inbox.take(time.Now())
 }
 
@@ -173,7 +183,12 @@ func (vb *VoiceBot) send(m Message, text string) error {
 }
 
 func (vb *VoiceBot) reportUnheard() {
-	for _, m := range vb.inbox.unheard(time.Now()) {
+	now := time.Now()
+	listening := now.Sub(time.Unix(0, vb.lastListen.Load())) < listenerGrace
+	for _, m := range vb.inbox.unheard(now, listening) {
+		if vb.OnUnheard != nil && m.UserID == vb.owner() {
+			vb.OnUnheard()
+		}
 		if err := vb.send(m, unheardText()); err != nil {
 			logrus.WithError(err).Debug("Could not tell that nobody listens")
 		}

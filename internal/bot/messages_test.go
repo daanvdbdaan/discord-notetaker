@@ -17,12 +17,12 @@ func TestInboxDelivery(t *testing.T) {
 	require.Empty(t, in.take(now.Add(time.Minute)), "not twice at once")
 	require.Len(t, in.take(now.Add(redeliverAfter)), 1, "once more when no answer came")
 	require.Empty(t, in.take(now.Add(time.Hour)))
-	require.Empty(t, in.unheard(now.Add(time.Hour)))
+	require.Empty(t, in.unheard(now.Add(time.Hour), false))
 
 	in.add(&Message{ID: "2", Time: now})
-	require.Empty(t, in.unheard(now.Add(time.Second)))
-	require.Len(t, in.unheard(now.Add(2*unheardAfter)), 1)
-	require.Empty(t, in.unheard(now.Add(3*unheardAfter)))
+	require.Empty(t, in.unheard(now.Add(time.Second), true), "Claude may be busy for a moment")
+	require.Len(t, in.unheard(now.Add(time.Second), false), 1)
+	require.Empty(t, in.unheard(now.Add(3*unheardAfter), true))
 	in.markAnswered("2")
 	require.Empty(t, in.take(now))
 }

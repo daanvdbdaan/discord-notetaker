@@ -18,7 +18,7 @@ const (
 	waitPollInterval   = 200 * time.Millisecond
 
 	// A request often spans several segments, so return only after this pause
-	speechPause = 4 * time.Second
+	speechPause = 2500 * time.Millisecond
 	// Never hold back speech longer than this when nobody pauses
 	maxSpeechHold = 25 * time.Second
 	// A call counts as over only after this, because people drop out and return
@@ -133,7 +133,8 @@ func (s *Server) nextEvent(pos position, now, deadline time.Time) (string, posit
 	speak := false
 	if n := len(lines); n > 0 {
 		speak = n == maxWaitLines || newCall || over || len(messages) > 0 || now.After(deadline) ||
-			now.Sub(lines[n-1].Received()) >= speechPause || now.Sub(lines[0].Received()) >= maxSpeechHold
+			// Someone is still talking when their words are not text yet
+			(now.Sub(lines[n-1].Received()) >= speechPause && s.pending() == 0) || now.Sub(lines[0].Received()) >= maxSpeechHold
 	}
 	if speak {
 		s.writeSpeech(&b, lines)

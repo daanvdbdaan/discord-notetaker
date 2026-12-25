@@ -231,32 +231,9 @@ func (b *SmartUserBuffer) ProcessAudio(pcm []byte, isSpeech bool) {
 	b.activeBuffer.Append(pcm, isSpeech)
 	b.metrics.BytesProcessed += int64(len(pcm))
 
-	// Multi-speaker Discord optimization: ultra-responsive processing
+	// Whole sentences: Whisper needs the context to understand words
 	if !b.isProcessing {
-		// Standard VAD decision
 		decision := b.vad.ShouldTranscribe(b.activeBuffer)
-
-		// Or rapid conversational response (within 5s of last transcript)
-		if !decision.Should && time.Since(b.lastTranscriptTime) < 5*time.Second {
-			if b.activeBuffer.Duration() > 500*time.Millisecond && b.activeBuffer.SilenceDuration() > 300*time.Millisecond {
-				decision = TranscribeDecision{
-					Should:   true,
-					Priority: PriorityHigh,
-					Reason:   "Conversational response detected",
-				}
-			}
-		}
-
-		// Or ultra-short processing for very active conversations
-		if !decision.Should && b.activeBuffer.Duration() > 800*time.Millisecond {
-			if b.activeBuffer.SilenceDuration() > 200*time.Millisecond {
-				decision = TranscribeDecision{
-					Should:   true,
-					Priority: PriorityNormal,
-					Reason:   "Ultra-short segment for rapid conversation",
-				}
-			}
-		}
 
 		if decision.Should {
 			b.triggerTranscription(decision)

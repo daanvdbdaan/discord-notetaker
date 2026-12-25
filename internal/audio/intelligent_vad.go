@@ -80,18 +80,16 @@ func parseEnvFloat(envVar string, defaultValue float64) float64 {
 	return defaultValue
 }
 
-// NewIntelligentVADConfig returns ultra-responsive configuration optimized for Discord multi-speaker
+// NewIntelligentVADConfig returns settings that keep sentences whole
 func NewIntelligentVADConfig() IntelligentVADConfig {
-	// Default to ultra-responsive settings optimized for Discord multi-speaker conversations
-	// These settings work well for both single and multi-speaker scenarios
 	return IntelligentVADConfig{
-		MinSpeechDuration:  parseEnvDurationMs("VAD_MIN_SPEECH_MS", 300),            // 0.3s min speech for quick response
-		MaxSilenceInSpeech: parseEnvDurationMs("VAD_MAX_SILENCE_IN_SPEECH_MS", 200), // 0.2s max pause for tight detection
-		SentenceEndSilence: parseEnvDurationMs("VAD_SENTENCE_END_SILENCE_MS", 400),  // 0.4s silence for sentence boundaries
-		MaxSegmentDuration: parseEnvDurationSec("VAD_MAX_SEGMENT_DURATION_S", 3),    // 3s max to prevent long waits
-		TargetDuration:     parseEnvDurationMs("VAD_TARGET_DURATION_MS", 1500),      // 1.5s target for rapid exchanges
-		EnergyDropRatio:    parseEnvFloat("VAD_ENERGY_DROP_RATIO", 0.20),            // 20% drop for sensitive detection
-		MinEnergyLevel:     parseEnvFloat("VAD_MIN_ENERGY_LEVEL", 70.0),             // Lower threshold for Discord voice
+		MinSpeechDuration:  parseEnvDurationMs("VAD_MIN_SPEECH_MS", 300),
+		MaxSilenceInSpeech: parseEnvDurationMs("VAD_MAX_SILENCE_IN_SPEECH_MS", 700),
+		SentenceEndSilence: parseEnvDurationMs("VAD_SENTENCE_END_SILENCE_MS", 800),
+		MaxSegmentDuration: parseEnvDurationSec("VAD_MAX_SEGMENT_DURATION_S", 12),
+		TargetDuration:     parseEnvDurationMs("VAD_TARGET_DURATION_MS", 3000),
+		EnergyDropRatio:    parseEnvFloat("VAD_ENERGY_DROP_RATIO", 0.20),
+		MinEnergyLevel:     parseEnvFloat("VAD_MIN_ENERGY_LEVEL", 70.0),
 	}
 }
 

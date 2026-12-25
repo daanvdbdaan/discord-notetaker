@@ -25,6 +25,8 @@ type UserInfo struct {
 type VoiceBot struct {
 	// OnNewCall runs after the bot followed its user into a new call
 	OnNewCall func()
+	// OnUnheard runs when that user tags the bot while nobody listens
+	OnUnheard func()
 
 	discord           *discordgo.Session
 	sessions          *session.Manager
@@ -33,6 +35,7 @@ type VoiceBot struct {
 	followUserID      string                                    // User ID to follow
 	autoFollow        bool                                      // Whether to auto-follow user
 	simpleSSRCManager *SimpleSSRCManager                        // Simple deterministic SSRC mapping
+	lastListen        atomic.Int64                              // When a client last asked for news
 	currentVC         atomic.Pointer[discordgo.VoiceConnection] // For lookups that must not wait for mu
 	sessionID         string                                    // Session of the current call
 	resumed           bool                                      // Whether that session continues an earlier one

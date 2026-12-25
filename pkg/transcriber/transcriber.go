@@ -142,6 +142,21 @@ func (wt *WhisperTranscriber) IsReady() bool {
 	return true
 }
 
+// audioContext limits the encoder to the length of the audio. Whisper otherwise
+// always works through 30 seconds, which makes larger models too slow for live use.
+// Below 640 it starts to repeat itself on short sentences.
+func audioContext(pcmBytes int) string {
+	if os.Getenv("WHISPER_FULL_CONTEXT") == "true" {
+		return "0"
+	}
+	const bytesPerSecond, stepsPerSecond, margin, smallest, whole = 192000, 50, 192, 640, 1500
+	steps := pcmBytes*stepsPerSecond/bytesPerSecond + margin
+	if steps >= whole {
+		return "0"
+	}
+	return strconv.Itoa(max(steps, smallest))
+}
+
 // transcribeInternal is the internal implementation (legacy)
 func (wt *WhisperTranscriber) transcribeInternal(audio []byte, previousTranscript string, overlapAudio []byte) (string, error) {
 	// Use only the current audio chunk without overlap
@@ -199,7 +214,8 @@ func (wt *WhisperTranscriber) transcribeInternal(audio []byte, previousTranscrip
 		"-t", wt.threads, // Threads: configurable for performance tuning
 		"-bs", wt.beamSize, // Beam size: smaller = faster, larger = more accurate
 		"--no-timestamps", // Don't include timestamps in output
-		"-otxt",           // Output format: plain text
+		"-ac", audioContext(len(finalAudio)),
+		"-of", os.DevNull, // Print to stdout and write no file
 	}
 
 	// Add context from previous transcript as initial prompt

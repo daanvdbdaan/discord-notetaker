@@ -19,7 +19,7 @@ No speech API key and no transcription bill.
 - **Joins by itself.** The bot follows you in and out of voice channels.
 - **Writes everything down.** Each sentence goes to disk at once with the speaker's name and the time, so a crash in hour three does not cost you hours one and two.
 - **Does what you say.** "Claude, make a spreadsheet of these prices." Long tasks run in the background while Claude keeps listening.
-- **Answers in chat.** Tag the bot in a text channel and it replies there.
+- **Answers in chat.** Tag the bot in a text channel and it replies there. If Claude is not listening, the bot says so and opens a chat for you.
 - **Sums up.** After the call Claude writes the decisions, action items and open questions into a document.
 - **Speaks your language.** Whisper understands dozens of languages, and also detects them.
 
@@ -54,8 +54,8 @@ Claude puts the files in place and walks you through the rest. You paste the bot
    ```
 3. **Copy two things.** On the **Bot** page, choose **Reset Token** and copy it. In Discord, turn on Settings → Advanced → Developer Mode, click your avatar and choose **Copy User ID**.
 4. **Install.** Unzip `discord-notetaker-windows.zip` from the [latest release](https://github.com/daanvdbdaan/discord-notetaker/releases/latest) in a folder where it can stay, and run `INSTALL.cmd`. It downloads about 230 MB, tests the connection and sets up Claude Desktop.
-5. **Restart Claude Desktop** from the system tray.
-6. **Add the skill** `discord-notetaker.skill` to Claude. It teaches Claude how to follow a call.
+5. **Restart Claude Desktop.** Closing the window is not enough: right-click its icon in the system tray and choose Quit.
+6. **Add the skill** `discord-notetaker.skill` to Claude. It teaches Claude how to follow a call and write good notes.
 
 Join a voice channel. Claude opens a new chat with the request filled in. Press Enter and talk.
 
@@ -111,12 +111,13 @@ Edit `.env` next to the program and restart Claude Desktop.
 | Setting | Meaning |
 |---|---|
 | `WHISPER_LANGUAGE` | Language code such as `en`, or `auto` |
-| `WHISPER_MODEL_PATH` | Speech model. [Larger ones](https://huggingface.co/ggerganov/whisper.cpp/tree/main) are more accurate and slower |
+| `WHISPER_MODEL_PATH` | Speech model. On a fast processor, [`ggml-large-v3-turbo-q5_0.bin`](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin) understands accents and other languages far better. Put it in `models` |
 | `WHISPER_THREADS` | Processor threads per speaker. Two speakers are transcribed at once |
 | `AUTO_FOLLOW` | `true` lets the bot follow you |
 | `NEW_CALL_PROMPT` | Text for the chat that opens with a new call. Remove it to open none |
 | `NOT_LISTENING_TEXT` | Reply when you tag the bot while Claude is not listening |
-| `VAD_MAX_SEGMENT_DURATION_S` | Longest piece of speech per transcription, in seconds |
+| `VAD_MAX_SEGMENT_DURATION_S` | Longest piece of speech per transcription, in seconds (default 12) |
+| `VAD_SENTENCE_END_SILENCE_MS` | Pause that ends a sentence, in milliseconds (default 800) |
 
 Something wrong? See [troubleshooting](skill/references/troubleshooting.md).
 

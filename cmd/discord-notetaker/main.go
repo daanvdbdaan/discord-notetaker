@@ -7,7 +7,9 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 
 	"github.com/daanvdbdaan/discord-notetaker/internal/audio"
 	"github.com/daanvdbdaan/discord-notetaker/internal/bot"
@@ -165,7 +167,20 @@ func main() {
 	logrus.Info("Discord bot created successfully")
 
 	if prompt := os.Getenv("NEW_CALL_PROMPT"); prompt != "" {
-		voiceBot.OnNewCall = func() { openClaudeChat(prompt) }
+		var last time.Time
+		var mu sync.Mutex
+		openChat := func() {
+			mu.Lock()
+			defer mu.Unlock()
+			// A call and a message at the same moment need only one chat
+			if time.Since(last) < 5*time.Minute {
+				return
+			}
+			last = time.Now()
+			go openClaudeChat(prompt)
+		}
+		voiceBot.OnNewCall = openChat
+		voiceBot.OnUnheard = openChat
 	}
 	if strings.EqualFold(os.Getenv("AUTO_FOLLOW"), "true") && UserID != "" {
 		voiceBot.SetFollowUser(UserID, true)
