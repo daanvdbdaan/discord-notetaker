@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,14 +13,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: stable
       - name: Check formatting
         run: test -z "$(gofmt -s -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Check for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Check the installer for syntax errors
         shell: pwsh
         run: |
@@ -30,16 +33,30 @@ jobs:
   windows-package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: stable
       - run: sudo apt-get update && sudo apt-get install -y mingw-w64
       - run: scripts/package-windows.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: discord-notetaker
           path: |
             dist/*.zip
             dist/*.skill
             dist/SHA256SUMS
+
+  # Installs the package the way a user does and lets Whisper hear a real voice
+  windows-install:
+    needs: windows-package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: discord-notetaker
+          path: download
+      - name: Install with Windows PowerShell
+        shell: powershell
+        run: ./scripts/test-windows.ps1 download/discord-notetaker-windows.zip

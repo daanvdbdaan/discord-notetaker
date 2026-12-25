@@ -319,7 +319,6 @@ func (b *SmartUserBuffer) triggerTranscription(decision TranscribeDecision) {
 				"user":       b.getCurrentUsername(),
 				"length":     len(text),
 				"session_id": sessionID,
-				"text":       text,
 			}).Debug("Transcription completed in buffer")
 
 			// Call session manager callback if available
@@ -329,13 +328,11 @@ func (b *SmartUserBuffer) triggerTranscription(decision TranscribeDecision) {
 					logrus.WithError(err).WithFields(logrus.Fields{
 						"user":       b.getCurrentUsername(),
 						"session_id": sessionID,
-						"text":       text,
 					}).Error("Failed to add transcript to session")
 				} else {
 					logrus.WithFields(logrus.Fields{
 						"user":       b.getCurrentUsername(),
 						"session_id": sessionID,
-						"text":       text,
 					}).Info("Transcript successfully added to session")
 				}
 			} else {

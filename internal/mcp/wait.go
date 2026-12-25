@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/daanvdbdaan/discord-notetaker/internal/bot"
 	"github.com/daanvdbdaan/discord-notetaker/internal/session"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -26,19 +26,6 @@ const (
 	// Lines per result, so catching up on a long call comes in parts
 	maxWaitLines = 200
 )
-
-// WaitForSpeechInput represents the input for the wait_for_speech tool
-type WaitForSpeechInput struct {
-	Cursor         string `json:"cursor,omitempty"`
-	FromStart      bool   `json:"fromStart,omitempty"`
-	TimeoutSeconds int    `json:"timeoutSeconds,omitempty"`
-}
-
-// ReplyInput represents the input for the reply_in_discord tool
-type ReplyInput struct {
-	MessageID string `json:"messageId"`
-	Text      string `json:"text"`
-}
 
 // position is how far a client has read: a session, a line in it, and whether
 // the client already knows that the call ended.
@@ -76,7 +63,7 @@ func parsePosition(cursor string) (position, error) {
 	return p, nil
 }
 
-func (s *Server) startPosition(in WaitForSpeechInput) (position, error) {
+func (s *Server) startPosition(in waitInput) (position, error) {
 	if in.Cursor != "" {
 		return parsePosition(in.Cursor)
 	}
@@ -90,14 +77,14 @@ func (s *Server) startPosition(in WaitForSpeechInput) (position, error) {
 	return position{session: id, line: lines}, nil
 }
 
-func (s *Server) handleWaitForSpeech(ctx context.Context, _ *mcp.ServerSession, params *mcp.CallToolParamsFor[WaitForSpeechInput]) (*mcp.CallToolResultFor[struct{}], error) {
+func (s *Server) waitForSpeech(ctx context.Context, in waitInput) (string, error) {
 	timeout := defaultWaitTimeout
-	if n := params.Arguments.TimeoutSeconds; n > 0 {
+	if n := in.TimeoutSeconds; n > 0 {
 		timeout = min(time.Duration(n)*time.Second, maxWaitTimeout)
 	}
-	pos, err := s.startPosition(params.Arguments)
+	pos, err := s.startPosition(in)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 
 	ticker := time.NewTicker(waitPollInterval)
@@ -106,11 +93,11 @@ func (s *Server) handleWaitForSpeech(ctx context.Context, _ *mcp.ServerSession, 
 
 	for {
 		if text, next, ok := s.nextEvent(pos, time.Now(), deadline); ok {
-			return textResult(text + "cursor: " + next.String()), nil
+			return text + "cursor: " + next.String(), nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return "", ctx.Err()
 		case <-ticker.C:
 		}
 	}
@@ -198,16 +185,12 @@ func (s *Server) writeMessages(b *strings.Builder, messages []bot.Message) {
 	}
 }
 
-func (s *Server) handleReply(_ context.Context, _ *mcp.ServerSession, params *mcp.CallToolParamsFor[ReplyInput]) (*mcp.CallToolResultFor[struct{}], error) {
-	if strings.TrimSpace(params.Arguments.Text) == "" {
-		return nil, fmt.Errorf("text is empty")
+func (s *Server) reply(_ context.Context, in replyInput) (string, error) {
+	if strings.TrimSpace(in.Text) == "" {
+		return "", errors.New("text is empty")
 	}
-	if err := s.bot.Reply(params.Arguments.MessageID, params.Arguments.Text); err != nil {
-		return nil, err
+	if err := s.bot.Reply(in.MessageID, in.Text); err != nil {
+		return "", err
 	}
-	return textResult("Answer sent."), nil
-}
-
-func textResult(text string) *mcp.CallToolResultFor[struct{}] {
-	return &mcp.CallToolResultFor[struct{}]{Content: []mcp.Content{&mcp.TextContent{Text: text}}}
+	return "Answer sent.", nil
 }

@@ -38,9 +38,9 @@ Set `TRANSCRIBER_TYPE=mock` to try the connection without Whisper.
 
 - Run `gofmt -s -w .`, `go vet ./...` and `go test -race ./...`.
 - Add a test for behaviour you change.
-- Test voice changes in a real call and say so. The automated tests do not connect to Discord.
+- Test voice changes in a real call and say so. The automated tests install the package on Windows and let Whisper hear a spoken sentence, but do not connect to Discord.
 - Never commit a token, a `.env` file or a real transcript.
 
 ## Release
 
-Push a tag such as `v0.1.0`. GitHub Actions builds the package and publishes the release.
+Update `CHANGELOG.md`, then push a tag such as `v0.1.0`. GitHub Actions tests and builds the package, installs it on Windows and publishes it only if everything passes.

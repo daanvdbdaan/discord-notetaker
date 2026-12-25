@@ -12,9 +12,10 @@ package=$build/discord-notetaker
 rm -rf "$package" "$build/skill"
 mkdir -p "$package/bin" "$build/skill/discord-notetaker/assets"
 
-echo "Building the bot"
+version=${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}
+echo "Building the bot $version"
 CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc \
-  go build -trimpath -ldflags '-w -s -extldflags "-static"' \
+  go build -trimpath -ldflags "-w -s -X main.version=${version#v} -extldflags \"-static\"" \
   -o "$package/discord-notetaker.exe" ./cmd/discord-notetaker
 
 echo "Building whisper.cpp $whisper_version"

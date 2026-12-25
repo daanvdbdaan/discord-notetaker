@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -21,21 +22,12 @@ type Manager struct {
 
 // Session represents a transcription session
 type Session struct {
-	ID                    string                 `json:"id"`
-	GuildID               string                 `json:"guildId"`
-	ChannelID             string                 `json:"channelId"`
-	StartTime             time.Time              `json:"startTime"`
-	EndTime               *time.Time             `json:"endTime,omitempty"`
-	Transcripts           []Transcript           `json:"transcripts"`
-	PendingTranscriptions []PendingTranscription `json:"pendingTranscriptions,omitempty"`
-}
-
-// PendingTranscription represents an in-progress transcription
-type PendingTranscription struct {
-	UserID    string    `json:"userId"`
-	Username  string    `json:"username"`
-	StartTime time.Time `json:"startTime"`
-	Duration  float64   `json:"durationSeconds,omitempty"`
+	ID          string       `json:"id"`
+	GuildID     string       `json:"guildId"`
+	ChannelID   string       `json:"channelId"`
+	StartTime   time.Time    `json:"startTime"`
+	EndTime     *time.Time   `json:"endTime,omitempty"`
+	Transcripts []Transcript `json:"transcripts"`
 }
 
 // Transcript represents a single transcribed message
@@ -66,12 +58,11 @@ func (m *Manager) CreateSession(guildID, channelID string) string {
 	defer m.mu.Unlock()
 
 	session := &Session{
-		ID:                    uuid.New().String(),
-		GuildID:               guildID,
-		ChannelID:             channelID,
-		StartTime:             time.Now(),
-		Transcripts:           []Transcript{},
-		PendingTranscriptions: []PendingTranscription{},
+		ID:          uuid.New().String(),
+		GuildID:     guildID,
+		ChannelID:   channelID,
+		StartTime:   time.Now(),
+		Transcripts: []Transcript{},
 	}
 
 	m.sessions[session.ID] = session
@@ -86,58 +77,6 @@ func (m *Manager) CreateSession(guildID, channelID string) string {
 	return session.ID
 }
 
-// AddPendingTranscription adds a pending transcription to track in-progress work
-func (m *Manager) AddPendingTranscription(sessionID, userID, username string, duration float64) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	session, exists := m.sessions[sessionID]
-	if !exists {
-		logrus.WithField("session_id", sessionID).Error("Session not found for pending transcription")
-		return fmt.Errorf("session %s not found", sessionID)
-	}
-
-	pending := PendingTranscription{
-		UserID:    userID,
-		Username:  username,
-		StartTime: time.Now(),
-		Duration:  duration,
-	}
-
-	session.PendingTranscriptions = append(session.PendingTranscriptions, pending)
-
-	logrus.WithFields(logrus.Fields{
-		"session_id": sessionID,
-		"user_id":    userID,
-		"username":   username,
-		"duration":   duration,
-	}).Debug("Pending transcription added")
-
-	return nil
-}
-
-// RemovePendingTranscription removes a pending transcription when it completes
-func (m *Manager) RemovePendingTranscription(sessionID, userID string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	session, exists := m.sessions[sessionID]
-	if !exists {
-		return fmt.Errorf("session %s not found", sessionID)
-	}
-
-	// Remove the pending transcription for this user
-	filtered := make([]PendingTranscription, 0, len(session.PendingTranscriptions))
-	for _, pending := range session.PendingTranscriptions {
-		if pending.UserID != userID {
-			filtered = append(filtered, pending)
-		}
-	}
-	session.PendingTranscriptions = filtered
-
-	return nil
-}
-
 // AddTranscript adds a transcript to a session
 func (m *Manager) AddTranscript(sessionID, userID, username, text string) error {
 	return m.AddTranscriptAt(sessionID, userID, username, text, time.Now())
@@ -149,7 +88,6 @@ func (m *Manager) AddTranscriptAt(sessionID, userID, username, text string, spok
 		"session_id": sessionID,
 		"user_id":    userID,
 		"username":   username,
-		"text":       text,
 		"text_len":   len(text),
 	}).Debug("AddTranscript called")
 
@@ -180,18 +118,8 @@ func (m *Manager) AddTranscriptAt(sessionID, userID, username, text string, spok
 		"session_id":        sessionID,
 		"user_id":           userID,
 		"username":          username,
-		"text":              text,
 		"total_transcripts": len(session.Transcripts),
 	}).Info("Transcript added to session successfully")
-
-	// Remove any pending transcription for this user
-	filtered := make([]PendingTranscription, 0, len(session.PendingTranscriptions))
-	for _, pending := range session.PendingTranscriptions {
-		if pending.UserID != userID {
-			filtered = append(filtered, pending)
-		}
-	}
-	session.PendingTranscriptions = filtered
 
 	logrus.WithFields(logrus.Fields{
 		"session_id":        sessionID,
@@ -230,10 +158,13 @@ func (m *Manager) GetSession(sessionID string) (*Session, error) {
 		return nil, fmt.Errorf("session %s not found", sessionID)
 	}
 
-	return session, nil
+	// A copy, because the call may still be growing
+	snapshot := *session
+	snapshot.Transcripts = append([]Transcript(nil), session.Transcripts...)
+	return &snapshot, nil
 }
 
-// ListSessions returns all sessions
+// ListSessions returns all sessions, newest first
 func (m *Manager) ListSessions() []Session {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -242,6 +173,7 @@ func (m *Manager) ListSessions() []Session {
 	for _, session := range m.sessions {
 		sessions = append(sessions, *session)
 	}
+	sort.Slice(sessions, func(i, j int) bool { return sessions[i].StartTime.After(sessions[j].StartTime) })
 	return sessions
 }
 

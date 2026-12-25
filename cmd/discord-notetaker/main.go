@@ -18,6 +18,9 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+// Set by the release build
+var version = "dev"
+
 var (
 	Token           string
 	UserID          string
@@ -169,7 +172,7 @@ func main() {
 	}
 
 	// Always start MCP server - this is an MCP-first application
-	mcpServer := mcp.NewServer(voiceBot, sessionManager, UserID)
+	mcpServer := mcp.NewServer(voiceBot, sessionManager, UserID, version)
 	go func() {
 		if err := mcpServer.Start(ctx); err != nil {
 			logrus.WithError(err).Error("MCP server error")

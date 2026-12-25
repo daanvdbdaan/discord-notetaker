@@ -6,7 +6,6 @@ import (
 	"os"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -38,75 +37,19 @@ func TestCreateSession(t *testing.T) {
 	assert.NotZero(t, session.StartTime)
 	assert.Nil(t, session.EndTime)
 	assert.Empty(t, session.Transcripts)
-	assert.Empty(t, session.PendingTranscriptions)
-}
-
-func TestAddPendingTranscription(t *testing.T) {
-	manager := NewManager()
-	sessionID := manager.CreateSession("guild", "channel")
-
-	// Add pending transcription
-	err := manager.AddPendingTranscription(sessionID, "user-123", "TestUser", 2.5)
-	require.NoError(t, err)
-
-	// Verify it was added
-	session, err := manager.GetSession(sessionID)
-	require.NoError(t, err)
-	require.Len(t, session.PendingTranscriptions, 1)
-
-	pending := session.PendingTranscriptions[0]
-	assert.Equal(t, "user-123", pending.UserID)
-	assert.Equal(t, "TestUser", pending.Username)
-	assert.Equal(t, 2.5, pending.Duration)
-	assert.NotZero(t, pending.StartTime)
-
-	// Test with non-existent session
-	err = manager.AddPendingTranscription("non-existent", "user", "name", 1.0)
-	assert.Error(t, err)
-}
-
-func TestRemovePendingTranscription(t *testing.T) {
-	manager := NewManager()
-	sessionID := manager.CreateSession("guild", "channel")
-
-	// Add multiple pending transcriptions
-	err := manager.AddPendingTranscription(sessionID, "user-1", "User1", 1.0)
-	require.NoError(t, err)
-	err = manager.AddPendingTranscription(sessionID, "user-2", "User2", 2.0)
-	require.NoError(t, err)
-
-	// Remove one
-	err = manager.RemovePendingTranscription(sessionID, "user-1")
-	require.NoError(t, err)
-
-	// Verify only user-2 remains
-	session, err := manager.GetSession(sessionID)
-	require.NoError(t, err)
-	require.Len(t, session.PendingTranscriptions, 1)
-	assert.Equal(t, "user-2", session.PendingTranscriptions[0].UserID)
-
-	// Test with non-existent session
-	err = manager.RemovePendingTranscription("non-existent", "user-1")
-	assert.Error(t, err)
 }
 
 func TestAddTranscript(t *testing.T) {
 	manager := NewManager()
 	sessionID := manager.CreateSession("guild", "channel")
 
-	// Add pending transcription first
-	err := manager.AddPendingTranscription(sessionID, "user-123", "TestUser", 2.0)
+	err := manager.AddTranscript(sessionID, "user-123", "TestUser", "Hello, this is a test")
 	require.NoError(t, err)
 
-	// Add transcript (should also remove pending)
-	err = manager.AddTranscript(sessionID, "user-123", "TestUser", "Hello, this is a test")
-	require.NoError(t, err)
-
-	// Verify transcript was added and pending was removed
+	// Verify transcript was added
 	session, err := manager.GetSession(sessionID)
 	require.NoError(t, err)
 	require.Len(t, session.Transcripts, 1)
-	assert.Empty(t, session.PendingTranscriptions)
 
 	transcript := session.Transcripts[0]
 	assert.Equal(t, "user-123", transcript.UserID)
@@ -231,13 +174,7 @@ func TestConcurrentAccess(t *testing.T) {
 			userID := fmt.Sprintf("user-%d", id)
 			username := fmt.Sprintf("User%d", id)
 
-			// Add pending
-			err := manager.AddPendingTranscription(sessionID, userID, username, float64(id))
-			assert.NoError(t, err)
-
-			// Add transcript
-			time.Sleep(time.Millisecond * 10) // Simulate processing
-			err = manager.AddTranscript(sessionID, userID, username, fmt.Sprintf("Message %d", id))
+			err := manager.AddTranscript(sessionID, userID, username, fmt.Sprintf("Message %d", id))
 			assert.NoError(t, err)
 		}(i)
 	}
@@ -291,38 +228,6 @@ func TestMultipleSessions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, s2.Transcripts, 1)
 	assert.Equal(t, "Session 2 message", s2.Transcripts[0].Text)
-}
-
-func TestPendingTranscriptionRemovalOnTranscriptAdd(t *testing.T) {
-	manager := NewManager()
-	sessionID := manager.CreateSession("guild", "channel")
-
-	// Add multiple pending transcriptions
-	err := manager.AddPendingTranscription(sessionID, "user-1", "User1", 1.0)
-	require.NoError(t, err)
-	err = manager.AddPendingTranscription(sessionID, "user-2", "User2", 2.0)
-	require.NoError(t, err)
-	err = manager.AddPendingTranscription(sessionID, "user-3", "User3", 3.0)
-	require.NoError(t, err)
-
-	// Add transcript for user-2 (should only remove user-2's pending)
-	err = manager.AddTranscript(sessionID, "user-2", "User2", "User 2 transcript")
-	require.NoError(t, err)
-
-	// Verify only user-2's pending was removed
-	session, err := manager.GetSession(sessionID)
-	require.NoError(t, err)
-	assert.Len(t, session.PendingTranscriptions, 2)
-	assert.Len(t, session.Transcripts, 1)
-
-	// Check remaining pending transcriptions
-	pendingUsers := make(map[string]bool)
-	for _, p := range session.PendingTranscriptions {
-		pendingUsers[p.UserID] = true
-	}
-	assert.True(t, pendingUsers["user-1"])
-	assert.False(t, pendingUsers["user-2"]) // Should be removed
-	assert.True(t, pendingUsers["user-3"])
 }
 
 func TestExportDirectoryCreation(t *testing.T) {
@@ -390,7 +295,7 @@ func TestExportSessionInvalidPath(t *testing.T) {
 	assert.NotEmpty(t, filepath)
 
 	// Verify the file was created in the exports directory
-	assert.Contains(t, filepath, "exports/")
+	assert.Contains(t, filepath, "exports")
 
 	// Clean up
 	_ = os.Remove(filepath)
@@ -402,13 +307,7 @@ func TestSessionManagerNilChecks(t *testing.T) {
 	manager := NewManager()
 
 	// Test with empty session ID
-	err := manager.AddPendingTranscription("", "user", "name", 1.0)
-	assert.Error(t, err)
-
-	err = manager.RemovePendingTranscription("", "user")
-	assert.Error(t, err)
-
-	err = manager.AddTranscript("", "user", "name", "text")
+	err := manager.AddTranscript("", "user", "name", "text")
 	assert.Error(t, err)
 
 	err = manager.EndSession("")

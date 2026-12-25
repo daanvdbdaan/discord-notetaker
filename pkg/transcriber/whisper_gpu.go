@@ -214,9 +214,8 @@ func (wt *GPUWhisperTranscriber) TranscribeWithContext(audio []byte, opts Transc
 	// IMPORTANT: Use --prompt (not -p) for text prompts
 	// The -p flag expects an integer for parallel processing
 	if prompt := CreateContextPrompt(opts.PreviousContext); prompt != "" {
-		// Log the exact prompt for debugging
+		// Log the size only: the text is private
 		logrus.WithFields(logrus.Fields{
-			"prompt":       prompt,
 			"prompt_len":   len(prompt),
 			"prompt_words": len(strings.Fields(prompt)),
 		}).Debug("Using previous transcript as prompt")

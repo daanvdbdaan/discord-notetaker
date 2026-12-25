@@ -8,15 +8,13 @@ import (
 	"time"
 
 	"github.com/daanvdbdaan/discord-notetaker/internal/session"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 )
 
-func waitText(t *testing.T, s *Server, in WaitForSpeechInput) (text, cursor string) {
+func waitText(t *testing.T, s *Server, in waitInput) (text, cursor string) {
 	t.Helper()
-	res, err := s.handleWaitForSpeech(context.Background(), nil, &mcp.CallToolParamsFor[WaitForSpeechInput]{Arguments: in})
+	out, err := s.waitForSpeech(context.Background(), in)
 	require.NoError(t, err)
-	out := res.Content[0].(*mcp.TextContent).Text
 	i := strings.LastIndex(out, "cursor: ")
 	require.GreaterOrEqual(t, i, 0)
 	return out[:i], out[i+len("cursor: "):]
@@ -25,13 +23,13 @@ func waitText(t *testing.T, s *Server, in WaitForSpeechInput) (text, cursor stri
 func TestWaitForSpeech(t *testing.T) {
 	m := session.NewManager()
 	s := &Server{sessions: m, userID: "42"}
-	out, cursor := waitText(t, s, WaitForSpeechInput{TimeoutSeconds: 1})
+	out, cursor := waitText(t, s, waitInput{TimeoutSeconds: 1})
 	require.Contains(t, out, "Nothing new")
 	require.Equal(t, "none:0", cursor)
 
 	id, resumed := m.StartSession("g", "c")
 	require.False(t, resumed)
-	out, cursor = waitText(t, s, WaitForSpeechInput{Cursor: cursor})
+	out, cursor = waitText(t, s, waitInput{Cursor: cursor})
 	require.Equal(t, "NEW CALL STARTED\n", out)
 
 	go func() {
@@ -39,14 +37,14 @@ func TestWaitForSpeech(t *testing.T) {
 		time.Sleep(time.Second)
 		_ = m.AddTranscript(id, "7", "bob", "about the sales")
 	}()
-	out, cursor = waitText(t, s, WaitForSpeechInput{Cursor: cursor, TimeoutSeconds: 20})
+	out, cursor = waitText(t, s, waitInput{Cursor: cursor, TimeoutSeconds: 20})
 	require.Contains(t, out, "OWNER alice: Make a spreadsheet")
 	require.Contains(t, out, "OTHER bob: about the sales")
 	require.Equal(t, id+":2", cursor)
 
-	early, _ := waitText(t, s, WaitForSpeechInput{FromStart: true, TimeoutSeconds: 1})
+	early, _ := waitText(t, s, waitInput{FromStart: true, TimeoutSeconds: 1})
 	require.Contains(t, early, "spreadsheet")
-	late, _ := waitText(t, s, WaitForSpeechInput{TimeoutSeconds: 1})
+	late, _ := waitText(t, s, waitInput{TimeoutSeconds: 1})
 	require.Contains(t, late, "Nothing new")
 }
 
@@ -115,9 +113,8 @@ func TestLongCallLosesNothing(t *testing.T) {
 	total, offset := 0, 0
 	server := &Server{sessions: again}
 	for {
-		res, err := server.handleGetTranscript(context.Background(), nil, &mcp.CallToolParamsFor[GetTranscriptInput]{Arguments: GetTranscriptInput{SessionID: id, Offset: offset}})
+		text, err := server.getTranscript(context.Background(), transcriptInput{SessionID: id, Offset: offset})
 		require.NoError(t, err)
-		text := res.Content[0].(*mcp.TextContent).Text
 		n := strings.Count(text, ": line ")
 		total += n
 		offset += n

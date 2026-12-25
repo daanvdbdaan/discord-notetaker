@@ -13,9 +13,6 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// Note: This is the old interface kept for backward compatibility
-// New code should use the interface in interface.go
-
 // WhisperTranscriber uses whisper.cpp for transcription
 type WhisperTranscriber struct {
 	modelPath   string
@@ -210,9 +207,8 @@ func (wt *WhisperTranscriber) transcribeInternal(audio []byte, previousTranscrip
 	// IMPORTANT: Use --prompt (not -p) for text prompts
 	// The -p flag expects an integer for parallel processing
 	if prompt := CreateContextPrompt(previousTranscript); prompt != "" {
-		// Log the exact prompt for debugging
+		// Log the size only: the text is private
 		logrus.WithFields(logrus.Fields{
-			"prompt":       prompt,
 			"prompt_len":   len(prompt),
 			"prompt_words": len(strings.Fields(prompt)),
 		}).Debug("Using previous transcript as prompt")
@@ -250,7 +246,6 @@ func (wt *WhisperTranscriber) transcribeInternal(audio []byte, previousTranscrip
 
 	logrus.WithFields(logrus.Fields{
 		"transcript_length": len(transcript),
-		"first_50_chars":    transcript[:min(50, len(transcript))],
 	}).Debug("WhisperTranscriber: Transcription complete")
 
 	return transcript, nil

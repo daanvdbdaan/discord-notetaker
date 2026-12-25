@@ -86,6 +86,7 @@ Any MCP client that can start a local program can use these tools. Only Claude D
 ## Privacy
 
 - **Audio stays on your computer.** The bot does not save it.
+- **Logs hold names and times**, not what people say.
 - **Text goes to Claude** when Claude reads it, under your Claude plan's privacy settings.
 - **Transcripts stay in the `transcripts` folder** as plain text until you delete them.
 - **The bot token is in `.env`** as plain text. Treat that file like a password.
