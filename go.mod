@@ -9,7 +9,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
-	github.com/thomas-vilte/dave-go v0.6.1
+	github.com/thomas-vilte/dave-go v0.6.2
 	layeh.com/gopus v0.0.0-20210501142526-1ee02d434e32
 )
 
@@ -20,7 +20,7 @@ require (
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
-	github.com/thomas-vilte/mls-go v1.8.0 // indirect
+	github.com/thomas-vilte/mls-go v1.11.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
